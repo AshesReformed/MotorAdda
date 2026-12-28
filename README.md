@@ -1,25 +1,101 @@
 # MotorAdda — Vehicle Listings & Data Pipeline
 
-Academic prototype by Muhammad Hamza Yaseen (Roll #283) and Hassan Saeed (Roll #306).
+**Course prototype** by Muhammad Hamza Yaseen (Roll #283) and Hassan Saeed (Roll #306).
 
-MotorAdda ingests a prepared vehicle inventory, optionally enriches records with public vehicle reference APIs, processes jobs through RabbitMQ workers, stores results in PostgreSQL, and exposes a FastAPI/WebSocket dashboard. It is a course prototype, not a live marketplace.
+MotorAdda is a small prepared-inventory comparison prototype. It enriches sample listings with public reference data, processes batches asynchronously, stores results in PostgreSQL, and displays them in a browser dashboard. It is not a live commercial marketplace and does not scrape dealership websites.
+
+## Architecture
+
+```text
+CSV inbox + public APIs
+        |
+        v
+  Scheduled ingestor
+        |-- timestamped raw batch folder (shared Docker volume)
+        |-- batch status in PostgreSQL
+        `-- batch_id message in RabbitMQ
+                    |
+          WORKER_COUNT identical workers
+                    |
+                    v
+       PostgreSQL (batches, vehicles, listings, recalls)
+                    |
+             FastAPI + WebSocket
+                    |
+              Browser dashboard
+
+Prometheus scrapes API and every worker; Pushgateway receives ingestor metrics;
+Grafana loads its dashboard and data source from provisioning files.
+```
 
 ## Quick start
 
-1. Install Docker Desktop.
-2. Copy `.env.example` to `.env`.
-3. Run `docker compose up --build -d`.
-4. Open the dashboard at http://localhost:8000 and API docs at http://localhost:8000/docs. Grafana is at http://localhost:3000 and RabbitMQ management is at http://localhost:15672.
+1. Install Docker Desktop and start it.
+2. Clone or download this repository and open a terminal in its root folder.
+3. Copy `.env.example` to `.env`.
+4. Run `docker compose up --build -d`.
+5. Open:
+   - Dashboard: http://localhost:8000
+   - API docs: http://localhost:8000/docs
+   - RabbitMQ management: http://localhost:15672 (guest / guest)
+   - Prometheus: http://localhost:9090
+   - Grafana: http://localhost:3000 (admin / admin)
 
-The default setup supports an offline demo. Set `ENABLE_EXTERNAL_APIS=true` in `.env` to enable best-effort public API enrichment.
+The ingestor processes the CSV once at startup, then checks it every `INGEST_INTERVAL_SECONDS`. A new batch is created only when the CSV content changes. Set `RUN_ONCE=true` in `.env` to make the ingestor exit after one pass.
 
-## Data notes
+## Scaling
 
-- Replace demo VINs with valid VINs for meaningful NHTSA vPIC decoding.
-- FuelEconomy.gov provides EPA reference fuel-economy estimates, not odometer mileage or guaranteed real-world results.
-- A make/model/year recall match does not prove an individual VIN is affected.
-- External reference data is primarily US-market-oriented; Pakistan-market variants may not match.
+Set `WORKER_COUNT=3` in `.env` and run `docker compose up --build -d`. To change the number of identical workers, update `WORKER_COUNT` and run the command again. Prometheus uses Docker DNS service discovery to scrape each worker replica on port 9101.
+
+## Demo data and APIs
+
+Edit `data/inbox/inventory.csv`. Required columns:
+
+`listing_id,VIN,make,model,model_year,sale_price,daily_rent_rate,availability`
+
+Use valid 17-character VINs for meaningful vPIC decoding. The included VINs are demo examples; replace them before expecting decoded vehicle details. Prices and rental rates are sample values, not market quotations.
+
+For each unique VIN/reference tuple, the ingestor requests:
+- NHTSA vPIC VIN decode (`DecodeVinValuesExtended`)
+- NHTSA recalls by make/model/model year
+- FuelEconomy.gov vehicle reference data (best-effort; not every market/model will match)
+
+Original API response text or a structured error record is retained in the raw batch. Repeated listings for the same vehicle reuse the API response during that ingestion pass. API failures do not discard a valid listing. Fuel economy is an EPA reference estimate, not odometer mileage or guaranteed real-world performance. A make/model/year recall match is not proof that an individual VIN is affected.
+
+Set `ENABLE_EXTERNAL_APIS=false` for a deterministic offline demo. In this mode, reference fields are marked as skipped.
+
+## Reliability and monitoring
+
+- **Decoupling:** the ingestor writes a raw batch and publishes only its batch ID to RabbitMQ; workers read the shared batch volume.
+- **Parallelism:** `WORKER_COUNT` controls the number of identical worker replicas.
+- **Retries:** failed processing attempts are retried up to three times, then routed to the dead-letter queue.
+- **Idempotency:** database unique keys and PostgreSQL upserts prevent duplicate vehicles, listings and recall campaigns.
+- **Observability:** API and per-worker Prometheus metrics, Pushgateway for ingestor metrics, and a provisioned Grafana dashboard.
+- **Live activity:** the dashboard polls a WebSocket snapshot of batch state; it updates when the batch state changes.
 
 ## Tests
 
-Install development requirements and run `pytest -q`. Unit tests are offline; live API and Docker deployment require separate verification.
+With Python 3.11+:
+
+```bash
+python -m venv .venv
+# Windows: .venv\\Scripts\\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements-dev.txt
+pytest -q
+```
+
+Unit tests run offline with a mocked database. Docker integration and live public API checks require a separate runtime with Docker and network access.
+
+## API endpoints
+
+- `GET /health`
+- `GET /api/listings?q=&availability=`
+- `GET /api/listings/{listing_id}`
+- `GET /api/batches`
+- `GET /metrics`
+- `WS /ws/activity`
+
+## Scope and limitations
+
+External reference datasets are primarily US-market-oriented; Pakistan-market variants may not match. Missing fields are shown as unavailable. EPA fuel-economy estimates are reference values. Recall campaigns returned for a model/year are model-level context unless a VIN-specific check is explicitly performed. Rent-versus-buy calculations compare listed prices only and exclude fuel, maintenance, insurance, taxes, financing, resale value, fees, and rental mileage limits.
