@@ -2,11 +2,16 @@
 
 ## Batch contract
 
-The ingestor creates `data/raw/<batch_id>/` with `records.jsonl` (one JSON object per valid listing), `invalid_rows.json` (rejected CSV rows and reasons), and `manifest.json` (batch ID, timestamp, counts and status). It inserts a batch row as pending and publishes a batch ID to RabbitMQ. Raw files are on a shared Docker volume; the message carries metadata only.
+The ingestor validates the inbox CSV, retrieves public reference data once per unique VIN/reference tuple per pass, and writes `data/raw/<batch_id>/` containing:
+- `records.jsonl`: one JSON object per valid listing, including original API response text or an explicit source error/skip record.
+- `invalid_rows.json`: rejected CSV rows and validation reasons.
+- `manifest.json`: batch ID, timestamp, counts and status.
+
+The ingestor inserts a pending batch row in PostgreSQL and publishes the batch ID to RabbitMQ. Raw files are on a shared Docker volume; the message carries metadata only. In scheduled mode, the inbox watcher checks the CSV hash at the configured interval and creates a new batch only when the file content changes.
 
 ## Worker contract
 
-A worker reads the batch folder, marks the batch processing, upserts vehicle/listing/recall rows, then marks the batch done and acknowledges the message. Failures are republished with an incremented attempt header; after three attempts they are routed to `batch.failed`.
+`WORKER_COUNT` controls the number of identical worker replicas in Docker Compose. Each worker reads the batch folder, marks the batch processing, upserts vehicle/listing/recall rows, and marks the batch done before acknowledging the message. Failed processing attempts update the batch attempt count and are republished up to the configured limit; terminal failures are routed to `batch.failed`.
 
 ## Database keys
 
@@ -19,4 +24,8 @@ PostgreSQL `ON CONFLICT` upserts prevent duplicate records on reprocessing.
 
 ## Web/API and monitoring
 
-FastAPI reads processed listings. A WebSocket sends batch snapshots when they change. Prometheus scrapes API and worker metrics and Pushgateway receives ingestor metrics. Grafana provisions a Prometheus data source and dashboard from files.
+FastAPI reads processed listings. A WebSocket sends batch snapshots when they change. Prometheus scrapes the API and discovers all worker replicas through Docker DNS service discovery; Pushgateway receives ingestor metrics. Grafana provisions its Prometheus data source and dashboard from files.
+
+## Known scope constraints
+
+Recall matches by make/model/year are model-level context, not proof that a specific VIN is affected. FuelEconomy.gov values are EPA reference estimates, not odometer readings. External vehicle reference datasets are primarily US-market-oriented.
