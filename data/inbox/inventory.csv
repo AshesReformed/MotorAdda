@@ -1,0 +1,3 @@
+listing_id,VIN,make,model,model_year,sale_price,daily_rent_rate,availability
+MA-001,1HGCM82633A004352,Honda,Accord,2003,4200000,8500,available
+MA-002,1FTFW1ET5DFC10312,Ford,F-150,2013,5100000,10500,rented
