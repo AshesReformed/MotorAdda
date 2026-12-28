@@ -23,22 +23,37 @@
 let selected=null;
 const money=x=>x==null?'—':new Intl.NumberFormat('en-US',{maximumFractionDigits:0}).format(Number(x));
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function getJson(url){
+ const r=await fetch(url);
+ if(!r.ok){const body=await r.json().catch(()=>({}));throw new Error(typeof body.detail==='string'?body.detail:'Request failed, please check your filters')}
+ return r.json();
+}
 async function loadListings(){
  const params=new URLSearchParams();
  for(const [id,key] of [['q','q'],['availability','availability'],['saleMin','sale_min'],['saleMax','sale_max'],['rentMin','rent_min'],['rentMax','rent_max']]){
   const value=document.getElementById(id).value;if(value!=='')params.set(key,value);
  }
- const r=await fetch('/api/listings?'+params.toString());const data=await r.json();
- document.getElementById('rows').innerHTML=data.length?data.map(x=>`<tr><td><button onclick="showDetail('${esc(x.listing_id)}')">${esc(x.make)} ${esc(x.model)}</button><div class="muted">${esc(x.listing_id)} · ${esc(x.vin)}</div></td><td>${esc(x.model_year)}</td><td>${money(x.sale_price)}</td><td>${money(x.daily_rent_rate)}</td><td>${esc(x.availability)}</td></tr>`).join(''):'<tr><td colspan="5">No listings match these filters.</td></tr>';
+ let data;
+ try{data=await getJson('/api/listings?'+params.toString())}
+ catch(e){document.getElementById('rows').innerHTML=`<tr><td colspan="5">${esc(e.message)}</td></tr>`;return}
+ document.getElementById('rows').innerHTML=data.length?data.map(x=>`<tr><td><button data-id="${esc(x.listing_id)}">${esc(x.make)} ${esc(x.model)}</button><div class="muted">${esc(x.listing_id)} · ${esc(x.vin)}</div></td><td>${esc(x.model_year)}</td><td>${money(x.sale_price)}</td><td>${money(x.daily_rent_rate)}</td><td>${esc(x.availability)}</td></tr>`).join(''):'<tr><td colspan="5">No listings match these filters.</td></tr>';
 }
 async function showDetail(id){
  selected=id;let days=Math.max(1,Math.min(365,Number(document.getElementById('days').value)||7));
- let r=await fetch(`/api/listings/${encodeURIComponent(id)}?days=${days}`);let x=await r.json();
- if(!r.ok){document.getElementById('detail').textContent=x.detail||'Unable to load listing';return}
+ let x;
+ try{x=await getJson(`/api/listings/${encodeURIComponent(id)}?days=${days}`)}
+ catch(e){document.getElementById('detail').textContent=e.message;return}
  const recallText=x.recall_count===null?'Not available':x.recall_count;
  document.getElementById('detail').innerHTML=`<b>${esc(x.make)} ${esc(x.model)} (${esc(x.model_year)})</b><br>VIN: ${esc(x.vin)}<br>Body class: ${esc(x.body_class||'Not available')}<br>Combined MPG: ${x.combined_mpg??'Not available'}<br>CO₂ (g/mi): ${x.co2??'Not available'}<br>Model/year recall matches: ${recallText}<hr>Sale price: ${money(x.sale_price)}<br>Rental estimate (${days} days): <b>${money(x.rental_estimate)}</b><br>Price-only break-even: ${x.price_only_break_even_days} rental days<br><small>Not a full ownership-cost comparison.</small>`;
 }
-async function loadBatches(){let r=await fetch('/api/batches');let d=await r.json();document.getElementById('batches').innerHTML=d.length?d.map(x=>`<div style="padding:7px 0;border-bottom:1px solid #edf0f5"><b class="status ${x.status}">${x.status.toUpperCase()}</b><br>${esc(x.batch_id)}<br>${x.record_count} listings · attempts ${x.attempts}</div>`).join(''):'No batches yet'}
+async function loadBatches(){let d;try{d=await getJson('/api/batches')}catch(e){document.getElementById('batches').textContent=e.message;return}document.getElementById('batches').innerHTML=d.length?d.map(x=>`<div style="padding:7px 0;border-bottom:1px solid #edf0f5"><b class="status ${x.status}">${x.status.toUpperCase()}</b><br>${esc(x.batch_id)}<br>${x.record_count} listings · attempts ${x.attempts}${x.error?`<div class="failed">${esc(x.error)}</div>`:''}</div>`).join(''):'No batches yet'}
 document.getElementById('days').addEventListener('change',()=>{if(selected)showDetail(selected)});loadListings();loadBatches();
-try{let ws=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/ws/activity`);ws.onmessage=()=>loadBatches();ws.onclose=()=>setTimeout(loadBatches,3000)}catch(e){}
+document.getElementById('rows').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b)showDetail(b.dataset.id)});
+document.querySelector('.filters').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')loadListings()});
+function watchActivity(){
+ const ws=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/ws/activity`);
+ ws.onmessage=()=>{loadBatches();loadListings()};
+ ws.onclose=()=>setTimeout(watchActivity,3000);
+}
+watchActivity();
 </script></body></html>
