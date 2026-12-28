@@ -1,15 +1,28 @@
 # Test report
 
-Last checked in the preparation environment on 28 December 2026.
+## Verified before the latest proposal-alignment updates
 
-| Check | Result | Notes |
-|---|---|---|
-| Python bytecode compilation | PASS | `python -m compileall -q api ingestor shared worker tests` |
-| Offline unit tests | PASS — 8 tests | `pytest -q` |
-| Grafana dashboard JSON parse | PASS | Parsed with Python `json` |
-| Docker Compose and monitoring YAML parse | PASS | Parsed with PyYAML |
-| Docker Compose build/start | NOT RUN | Docker CLI was not installed in the preparation environment |
-| Live public API calls | NOT RUN | Network access to external API/package hosts was unavailable |
-| PostgreSQL/RabbitMQ end-to-end test | NOT RUN | Requires Docker services or separately provisioned services |
+The original offline suite contained 8 tests and passed in the preparation environment:
 
-Do not describe unrun checks as passing. Run them on a machine with Docker and internet access before presenting the system as a live deployment.
+```text
+8 passed
+```
+
+Python bytecode compilation, Grafana dashboard JSON parsing, and YAML syntax checks also passed for the earlier project snapshot.
+
+## Added in the latest update
+
+Two additional offline tests were added:
+- `test_ingestor_cache.py`: checks that duplicate listings reuse one vPIC, recall, and fuel-economy lookup per unique vehicle/reference tuple.
+- `test_pipeline_integration.py`: stages a batch and passes it through the worker processor with a mocked database connection.
+
+A GitHub Actions workflow now runs `pytest -q` on pushes and pull requests. The latest workflow result has not yet been reported here, so these new tests should be treated as pending until the Actions run completes.
+
+## Not yet verified
+
+- Docker Compose build/start and multi-worker deployment.
+- Live NHTSA and FuelEconomy.gov API calls.
+- End-to-end PostgreSQL/RabbitMQ operation.
+- Prometheus discovery of every worker replica in the running Compose network.
+
+Do not describe these checks as passing until they have actually run on a machine with Docker and network access.
