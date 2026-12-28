@@ -8,6 +8,7 @@ from worker.processor import process_batch
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 PROCESSED = Counter("motoradda_worker_batches_processed_total", "Successfully processed batches")
 FAILED = Counter("motoradda_worker_batches_failed_total", "Failed batch attempts")
+INVALID = Counter("motoradda_worker_messages_invalid_total", "Malformed messages sent to dead-letter queue")
 
 def main():
     init_db()
@@ -25,8 +26,17 @@ def main():
             channel.queue_declare(queue="batch.process", durable=True, arguments={"x-dead-letter-exchange":"motoradda.dlx","x-dead-letter-routing-key":"batch.failed"})
             channel.queue_bind(queue="batch.process", exchange="motoradda.events", routing_key="batch.ready")
             def callback(ch, method, properties, body):
-                payload = json.loads(body)
-                batch_id = payload["batch_id"]
+                try:
+                    payload = json.loads(body)
+                    batch_id = payload["batch_id"]
+                    if not isinstance(batch_id, str) or not batch_id.strip():
+                        raise ValueError("batch_id must be a non-empty string")
+                except (json.JSONDecodeError, UnicodeDecodeError, KeyError, TypeError, ValueError) as exc:
+                    INVALID.inc()
+                    logging.error("Rejecting malformed RabbitMQ message: %s", exc)
+                    ch.basic_reject(delivery_tag=method.delivery_tag, requeue=False)
+                    return
+
                 attempts = int((properties.headers or {}).get("x-attempts", 0))
                 next_attempt = attempts + 1
                 try:
