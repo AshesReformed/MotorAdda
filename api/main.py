@@ -31,8 +31,8 @@ def listings(q: str="", availability: str="", sale_min: Decimal|None=None, sale_
     FROM listings l JOIN vehicles v ON v.vehicle_id=l.vehicle_id
     WHERE (%s='' OR concat_ws(' ',l.listing_id,v.vin,v.make,v.model,v.model_year::text) ILIKE %s)
       AND (%s='' OR lower(l.availability)=lower(%s))
-      AND (%s IS NULL OR l.sale_price >= %s) AND (%s IS NULL OR l.sale_price <= %s)
-      AND (%s IS NULL OR l.daily_rent_rate >= %s) AND (%s IS NULL OR l.daily_rent_rate <= %s)
+      AND (%s::numeric IS NULL OR l.sale_price >= %s) AND (%s::numeric IS NULL OR l.sale_price <= %s)
+      AND (%s::numeric IS NULL OR l.daily_rent_rate >= %s) AND (%s::numeric IS NULL OR l.daily_rent_rate <= %s)
     ORDER BY l.listing_id"""
     params=(q,f"%{q}%",availability,availability,sale_min,sale_min,sale_max,sale_max,rent_min,rent_min,rent_max,rent_max)
     with connect() as conn:
