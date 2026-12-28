@@ -22,9 +22,12 @@ CREATE TABLE IF NOT EXISTS listings (
  availability TEXT NOT NULL, odometer_km INTEGER, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE TABLE IF NOT EXISTS recalls (
- campaign_number TEXT PRIMARY KEY, summary TEXT, remedy TEXT, raw_data JSONB,
- updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+ campaign_number TEXT PRIMARY KEY, make TEXT, model TEXT, model_year INTEGER,
+ summary TEXT, remedy TEXT, raw_data JSONB, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE recalls ADD COLUMN IF NOT EXISTS make TEXT;
+ALTER TABLE recalls ADD COLUMN IF NOT EXISTS model TEXT;
+ALTER TABLE recalls ADD COLUMN IF NOT EXISTS model_year INTEGER;
 ALTER TABLE recalls ADD COLUMN IF NOT EXISTS summary TEXT;
 ALTER TABLE recalls ADD COLUMN IF NOT EXISTS remedy TEXT;
 ALTER TABLE recalls ADD COLUMN IF NOT EXISTS raw_data JSONB;
@@ -33,6 +36,10 @@ CREATE TABLE IF NOT EXISTS vehicle_recalls (
  campaign_number TEXT NOT NULL REFERENCES recalls(campaign_number) ON DELETE CASCADE,
  PRIMARY KEY (vehicle_id, campaign_number)
 );
+INSERT INTO vehicle_recalls(vehicle_id,campaign_number)
+SELECT v.vehicle_id,r.campaign_number FROM vehicles v JOIN recalls r
+ ON lower(r.make)=lower(v.make) AND lower(r.model)=lower(v.model) AND r.model_year=v.model_year
+ON CONFLICT DO NOTHING;
 CREATE INDEX IF NOT EXISTS idx_listings_availability ON listings(availability);
 CREATE INDEX IF NOT EXISTS idx_listings_sale_price ON listings(sale_price);
 CREATE INDEX IF NOT EXISTS idx_listings_rent_rate ON listings(daily_rent_rate);
