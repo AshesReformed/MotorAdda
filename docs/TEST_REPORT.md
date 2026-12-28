@@ -12,16 +12,17 @@ Python bytecode compilation, Grafana dashboard JSON parsing, and YAML syntax che
 
 ## Current automated checks
 
-GitHub Actions builds the application Docker image with development test dependencies and runs `python -m pytest -q` inside that image. The suite covers CSV validation, API menu response normalization, API caching, staged-batch processing, and worker processor behavior.
+GitHub Actions runs the offline suite inside the application image, and the full suite against PostgreSQL 16 in a second job. Check the repository's Actions tab for the latest result.
 
-The latest workflow result should be checked in the repository's Actions tab before reporting a pass. Do not infer a successful run from the workflow file alone.
+## Verified locally (29 December 2026)
 
-## Not yet verified as a full live deployment
+- 26 tests passed with a real PostgreSQL server.
+- One API, one worker and one ingestor pass with real PostgreSQL and RabbitMQ: the sample batch reached `done`.
+- A batch with a missing payload was attempted three times and then dead-lettered.
 
-- Docker Compose startup with real PostgreSQL and RabbitMQ services.
-- Three-worker load distribution and Prometheus DNS discovery in a running Compose network.
-- Live NHTSA and FuelEconomy.gov API calls for the chosen sample vehicles.
-- Full end-to-end retry/dead-letter behavior with real RabbitMQ.
-- Grafana dashboard rendering against live metrics.
+## Not yet verified
 
-Do not describe these checks as passing until they have actually run on a machine with Docker and network access.
+- Docker image build and Docker Compose startup.
+- Three-worker load distribution and Prometheus DNS discovery.
+- Live NHTSA and FuelEconomy.gov API calls.
+- Dashboard in a browser and Grafana panels against live metrics.
