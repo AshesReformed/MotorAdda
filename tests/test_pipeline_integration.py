@@ -43,7 +43,7 @@ def test_staged_batch_is_processed_offline(tmp_path, monkeypatch):
     api_record = {
         "listing": listing,
         "vpic": {"ok": False, "raw": None, "data": None, "error": "offline"},
-        "recalls": {"ok": False, "raw": None, "data": None, "error": "offline"},
+        "recalls": {"ok": True, "raw": "[]", "data": [{"NHTSACampaignNumber": "23V001", "Summary": "Example recall"}]},
         "fuel_economy": {"ok": False, "raw": None, "data": None, "error": "offline"},
     }
     batch_id, folder = create_batch(tmp_path, [listing], [], [api_record])
@@ -55,6 +55,8 @@ def test_staged_batch_is_processed_offline(tmp_path, monkeypatch):
     sql = "\n".join(statement for statement, _ in fake_db.statements).lower()
     assert "insert into vehicles" in sql
     assert "insert into listings" in sql
+    assert "insert into recalls" in sql
+    assert "insert into vehicle_recalls" in sql
     assert "set status='done'" in sql
     assert fake_db.committed
     manifest = json.loads((Path(folder) / "manifest.json").read_text(encoding="utf-8"))
