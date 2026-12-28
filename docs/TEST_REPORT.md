@@ -1,6 +1,6 @@
 # Test report
 
-## Verified before the latest proposal-alignment updates
+## Earlier verified baseline
 
 The original offline suite contained 8 tests and passed in the preparation environment:
 
@@ -10,19 +10,18 @@ The original offline suite contained 8 tests and passed in the preparation envir
 
 Python bytecode compilation, Grafana dashboard JSON parsing, and YAML syntax checks also passed for the earlier project snapshot.
 
-## Added in the latest update
+## Current automated checks
 
-Two additional offline tests were added:
-- `test_ingestor_cache.py`: checks that duplicate listings reuse one vPIC, recall, and fuel-economy lookup per unique vehicle/reference tuple.
-- `test_pipeline_integration.py`: stages a batch and passes it through the worker processor with a mocked database connection.
+GitHub Actions builds the application Docker image with development test dependencies and runs `python -m pytest -q` inside that image. The suite covers CSV validation, API menu response normalization, API caching, staged-batch processing, and worker processor behavior.
 
-A GitHub Actions workflow now runs `pytest -q` on pushes and pull requests. The latest workflow result has not yet been reported here, so these new tests should be treated as pending until the Actions run completes.
+The latest workflow result should be checked in the repository's Actions tab before reporting a pass. Do not infer a successful run from the workflow file alone.
 
-## Not yet verified
+## Not yet verified as a full live deployment
 
-- Docker Compose build/start and multi-worker deployment.
-- Live NHTSA and FuelEconomy.gov API calls.
-- End-to-end PostgreSQL/RabbitMQ operation.
-- Prometheus discovery of every worker replica in the running Compose network.
+- Docker Compose startup with real PostgreSQL and RabbitMQ services.
+- Three-worker load distribution and Prometheus DNS discovery in a running Compose network.
+- Live NHTSA and FuelEconomy.gov API calls for the chosen sample vehicles.
+- Full end-to-end retry/dead-letter behavior with real RabbitMQ.
+- Grafana dashboard rendering against live metrics.
 
 Do not describe these checks as passing until they have actually run on a machine with Docker and network access.
