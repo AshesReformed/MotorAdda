@@ -26,4 +26,8 @@
 
 **Why use a sample CSV?** The proposal defines a team-prepared sample inventory and excludes scraping dealership sites or claiming real-time stock.
 
+**What if an API fails when a vehicle is processed again?** The upsert keeps the earlier values with `COALESCE`, so an outage does not erase good data.
+
+**Why publisher confirms?** The worker acknowledges the original message only after RabbitMQ confirms the retry or dead-letter copy, so a batch is not silently lost.
+
 **What has been tested?** State the exact tests run. The GitHub Actions workflow builds the application image and runs the offline pytest suite inside that container. Docker Compose with live PostgreSQL/RabbitMQ, multi-worker monitoring and live public API checks still require a separate Docker/network runtime; do not claim they passed unless actually run.
