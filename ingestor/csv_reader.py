@@ -25,7 +25,7 @@ def read_inventory(path):
             if extra:
                 errors.append("row contains extra values beyond the CSV header")
             vin = (row.get("VIN") or "").upper()
-            if len(vin) != 17 or any(ch in vin for ch in "IOQ"):
+            if len(vin) != 17 or not (vin.isascii() and vin.isalnum()) or any(ch in vin for ch in "IOQ"):
                 errors.append("VIN must be 17 characters and cannot contain I, O or Q")
             try:
                 year = int(row.get("model_year") or "")
