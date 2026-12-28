@@ -41,7 +41,7 @@ Grafana loads its dashboard and data source from provisioning files.
    - Prometheus: http://localhost:9090
    - Grafana: http://localhost:3000 (admin / admin)
 
-The ingestor processes the CSV once at startup, then checks it every `INGEST_INTERVAL_SECONDS`. A new batch is created only when the CSV content changes. Set `RUN_ONCE=true` in `.env` to make the ingestor exit after one pass.
+The ingestor processes the CSV once at startup, then checks it every `INGEST_INTERVAL_SECONDS`. After that, a new batch is created only when the CSV content changes; restarting the ingestor processes the file again. Set `RUN_ONCE=true` in `.env` to make the ingestor exit after one pass.
 
 ## Scaling
 
@@ -71,7 +71,7 @@ Set `ENABLE_EXTERNAL_APIS=false` for a deterministic offline demo. In this mode,
 - **Retries:** failed processing attempts are retried up to three times, then routed to the dead-letter queue.
 - **Idempotency:** database unique keys and PostgreSQL upserts prevent duplicate vehicles, listings and recall campaigns.
 - **Observability:** API and per-worker Prometheus metrics, Pushgateway for ingestor metrics, and a provisioned Grafana dashboard.
-- **Live activity:** the dashboard polls a WebSocket snapshot of batch state; it updates when the batch state changes.
+- **Live activity:** the API checks batch state every two seconds and pushes it over a WebSocket when it changes.
 
 ## Tests
 
@@ -85,7 +85,11 @@ pip install -r requirements-dev.txt
 pytest -q
 ```
 
-Unit tests run offline with a mocked database. Docker integration and live public API checks require a separate runtime with Docker and network access.
+Most tests run offline. Database tests are skipped unless `TEST_DATABASE_URL` points to a disposable PostgreSQL database. **They empty its tables**, so never point it at data you want to keep.
+
+```bash
+TEST_DATABASE_URL=postgresql://user:password@localhost:5432/motoradda_test pytest -q
+```
 
 ## API endpoints
 
