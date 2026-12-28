@@ -11,7 +11,7 @@ The ingestor inserts a pending batch row in PostgreSQL and publishes the batch I
 
 ## Worker contract
 
-`WORKER_COUNT` controls the number of identical worker replicas in Docker Compose. Each worker reads the batch folder, marks the batch processing, upserts vehicle/listing/recall rows, and marks the batch done before acknowledging the message. Failed processing attempts update the batch attempt count and are republished up to the configured limit; terminal failures are routed to `batch.failed`. Unreadable or structurally invalid RabbitMQ messages are rejected without requeue and dead-lettered, preventing poison-message loops.
+`WORKER_COUNT` controls the number of identical worker replicas in Docker Compose. Each worker reads the batch folder, commits the processing status, upserts vehicle/listing/recall rows, and marks the batch done before acknowledging the message. Failed processing attempts update the batch attempt count and are republished (with publisher confirms) up to the configured limit; terminal failures are routed to `batch.failed`. Unreadable or structurally invalid RabbitMQ messages are rejected without requeue and dead-lettered, preventing poison-message loops.
 
 ## Database keys and relationships
 
@@ -23,7 +23,7 @@ The ingestor inserts a pending batch row in PostgreSQL and publishes the batch I
 
 The join table is necessary because one campaign can cover several models/vehicles. The API reports a numeric recall count only when the lookup succeeded; unavailable recall data is returned as `null` and displayed as “Not available”. A successful lookup with an empty result is a genuine count of zero.
 
-PostgreSQL `ON CONFLICT` upserts prevent duplicate records on reprocessing. Database schema initialization is protected by a transaction-scoped advisory lock so API, ingestor and worker startup cannot race through DDL changes.
+A failed lookup keeps the values from an earlier successful one, and a successful recall lookup replaces that vehicle's recall links. PostgreSQL `ON CONFLICT` upserts prevent duplicate records on reprocessing. Database schema initialization is protected by a transaction-scoped advisory lock so API, ingestor and worker startup cannot race through DDL changes.
 
 ## Web/API and monitoring
 
