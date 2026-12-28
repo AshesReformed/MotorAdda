@@ -9,3 +9,23 @@ jobs:
         run: docker build --build-arg INSTALL_DEV=true -t motoradda-test .
       - name: Run tests inside the application container
         run: docker run --rm motoradda-test python -m pytest -q
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: motoradda
+          POSTGRES_PASSWORD: motoradda_test
+          POSTGRES_DB: motoradda_test
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://motoradda:motoradda_test@localhost:5432/motoradda_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
