@@ -6,4 +6,5 @@ INVENTORY_PATH = os.getenv("INVENTORY_PATH", "data/inbox/inventory.csv")
 ENABLE_EXTERNAL_APIS = os.getenv("ENABLE_EXTERNAL_APIS", "false").lower() == "true"
 API_TIMEOUT_SECONDS = float(os.getenv("API_TIMEOUT_SECONDS", "12"))
 MAX_DELIVERY_ATTEMPTS = int(os.getenv("MAX_DELIVERY_ATTEMPTS", "3"))
+WORKER_PREFETCH = max(1, int(os.getenv("WORKER_PREFETCH", "1")))
 PUSHGATEWAY_URL = os.getenv("PUSHGATEWAY_URL", "http://localhost:9091")
