@@ -29,11 +29,13 @@ services:
       db: {condition: service_healthy}
       rabbitmq: {condition: service_healthy}
     volumes: ["./data:/app/data"]
-    restart: "no"
+    restart: unless-stopped
   worker:
     build: .
     command: ["python", "-m", "worker.main"]
     env_file: [.env]
+    deploy:
+      replicas: ${WORKER_COUNT:-3}
     depends_on:
       db: {condition: service_healthy}
       rabbitmq: {condition: service_healthy}
