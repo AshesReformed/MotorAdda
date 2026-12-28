@@ -1,7 +1,7 @@
 import json, logging, time
 import pika
 from prometheus_client import Counter, start_http_server
-from shared.config import RABBITMQ_URL, RAW_BATCH_DIR, MAX_DELIVERY_ATTEMPTS
+from shared.config import RABBITMQ_URL, RAW_BATCH_DIR, MAX_DELIVERY_ATTEMPTS, WORKER_PREFETCH
 from shared.db import init_db, connect
 from worker.processor import process_batch
 
@@ -17,7 +17,7 @@ def main():
         try:
             connection = pika.BlockingConnection(pika.URLParameters(RABBITMQ_URL))
             channel = connection.channel()
-            channel.basic_qos(prefetch_count=1)
+            channel.basic_qos(prefetch_count=WORKER_PREFETCH)
             channel.exchange_declare(exchange="motoradda.events", exchange_type="direct", durable=True)
             channel.exchange_declare(exchange="motoradda.dlx", exchange_type="direct", durable=True)
             channel.queue_declare(queue="batch.failed", durable=True)
