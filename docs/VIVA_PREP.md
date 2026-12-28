@@ -6,13 +6,15 @@
 
 **Why send only a batch ID?** Batch files are stored on a shared Docker volume. The message stays small and workers retrieve the batch by ID.
 
-**What is idempotency?** Repeating a batch should not create duplicate records. Primary/unique keys and PostgreSQL upserts enforce this for listings, VINs and recall campaign numbers.
+**What is idempotency?** Repeating a batch should not create duplicate records. Primary/unique keys and PostgreSQL upserts enforce this for listings, VINs and recall campaigns.
 
-**How is fault tolerance shown?** Failed deliveries are retried up to three attempts and then routed to a dead-letter queue. A worker acknowledges only after database processing succeeds.
+**Why is there a vehicle_recalls table?** One recall campaign can apply to several vehicles. The `recalls` table stores each campaign once, while `vehicle_recalls` links that campaign to every matching vehicle. Its two columns form a composite primary key, preventing duplicate links.
 
-**How is scaling shown?** Multiple identical worker containers can consume the durable RabbitMQ queue concurrently.
+**How are recall counts displayed?** If the lookup succeeds and returns no campaigns, the count is 0. If the lookup fails or is unavailable, the count is NULL and the dashboard says “Not available”. A make/model/year match is not proof that an individual VIN is affected.
 
-**What does the recall count mean?** It counts recall campaigns matched by make/model/year. It does not establish that an individual VIN is affected.
+**How is fault tolerance shown?** Failed processing attempts are retried up to three attempts and then routed to a dead-letter queue. Unreadable messages are rejected without requeue so they cannot loop forever. A worker acknowledges a valid message only after database processing succeeds.
+
+**How is scaling shown?** Multiple identical worker containers can consume the durable RabbitMQ queue concurrently. `WORKER_COUNT` controls the replica count, and Prometheus discovers worker replicas through Docker DNS.
 
 **What does MPG mean here?** EPA combined fuel economy is a reference estimate. It is not odometer mileage and may not match a Pakistan-market variant.
 
@@ -20,6 +22,8 @@
 
 **What happens if an API is unavailable?** The raw batch stores an error status for that source and the listing can still be processed with missing reference fields.
 
+**What happens if a CSV row is incomplete?** The row is skipped, its line number and validation reasons are stored in the invalid-row report, and later rows continue to be processed.
+
 **Why use a sample CSV?** The proposal defines a team-prepared sample inventory and excludes scraping dealership sites or claiming real-time stock.
 
-**What has been tested?** State the exact tests run. Offline unit tests can run without Docker. Docker/API end-to-end checks require a machine with Docker and network access; do not claim they passed unless actually run.
+**What has been tested?** State the exact tests run. The GitHub Actions workflow builds the application image and runs the offline pytest suite inside that container. Docker Compose with live PostgreSQL/RabbitMQ, multi-worker monitoring and live public API checks still require a separate Docker/network runtime; do not claim they passed unless actually run.
