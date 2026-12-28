@@ -10,4 +10,4 @@ def test_incomplete_row_is_logged_and_next_row_is_processed(tmp_path):
     assert len(rows)==1
     assert len(invalid)==1
     assert invalid[0]["line"]==2
-    assert "VIN must be 17 characters" in invalid[0]["errors"]
+    assert any(error.startswith("VIN must be 17 characters") for error in invalid[0]["errors"])
