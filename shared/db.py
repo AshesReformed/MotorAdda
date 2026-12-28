@@ -1,0 +1,46 @@
+import time
+from shared.config import DATABASE_URL
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS batches (
+ batch_id TEXT PRIMARY KEY, source TEXT NOT NULL DEFAULT 'inventory.csv',
+ status TEXT NOT NULL CHECK (status IN ('pending','processing','done','failed')),
+ attempts INTEGER NOT NULL DEFAULT 0, record_count INTEGER NOT NULL DEFAULT 0,
+ error TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS vehicles (
+ vehicle_id BIGSERIAL PRIMARY KEY, vin TEXT UNIQUE NOT NULL,
+ make TEXT, model TEXT, model_year INTEGER, body_class TEXT,
+ combined_mpg DOUBLE PRECISION, co2 DOUBLE PRECISION,
+ vpic_data JSONB, fuel_economy_data JSONB, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS listings (
+ listing_id TEXT PRIMARY KEY, vehicle_id BIGINT NOT NULL REFERENCES vehicles(vehicle_id),
+ sale_price NUMERIC(14,2) NOT NULL, daily_rent_rate NUMERIC(12,2) NOT NULL,
+ availability TEXT NOT NULL, odometer_km INTEGER, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS recalls (
+ campaign_number TEXT PRIMARY KEY, make TEXT, model TEXT, model_year INTEGER,
+ summary TEXT, remedy TEXT, raw_data JSONB, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_listings_availability ON listings(availability);
+CREATE INDEX IF NOT EXISTS idx_vehicles_make_model ON vehicles(make, model, model_year);
+"""
+
+def connect(retries=30, delay=2):
+    import psycopg
+    from psycopg.rows import dict_row
+    last = None
+    for _ in range(retries):
+        try:
+            return psycopg.connect(DATABASE_URL, row_factory=dict_row)
+        except Exception as exc:
+            last = exc
+            time.sleep(delay)
+    raise RuntimeError(f"Database unavailable after {retries} attempts: {last}")
+
+def init_db():
+    with connect() as conn:
+        for statement in SCHEMA.split(";"):
+            if statement.strip(): conn.execute(statement)
+        conn.commit()
