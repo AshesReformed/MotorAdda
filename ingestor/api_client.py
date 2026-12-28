@@ -9,6 +9,15 @@ def _get(url, params=None):
     response.raise_for_status()
     return response.text, response.json()
 
+def _menu_items(payload):
+    """FuelEconomy.gov may return menuItem as a list or a single object."""
+    items = payload.get("menuItem", [])
+    if isinstance(items, dict):
+        return [items]
+    if isinstance(items, list):
+        return [item for item in items if isinstance(item, dict)]
+    return []
+
 def fetch_vpic(vin, year=None):
     url = f"https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValuesExtended/{vin}"
     raw, data = _get(url, {"format": "json", "modelyear": year} if year else {"format": "json"})
@@ -23,21 +32,18 @@ def fetch_recalls(make, model, year):
 def fetch_fuel_economy(make, model, year):
     base = "https://www.fueleconomy.gov/ws/rest/vehicle/menu"
     _, years = _get(f"{base}/year", {"format": "json"})
-    year_items = years.get("menuItem", [])
-    if not any(str(x.get("value")) == str(year) for x in year_items):
+    if not any(str(x.get("value")) == str(year) for x in _menu_items(years)):
         return '{"status":"no_year_match"}', None
     _, makes = _get(f"{base}/make", {"year": year, "format": "json"})
-    make_items = makes.get("menuItem", [])
-    match_make = next((x.get("value") for x in make_items if str(x.get("text", "")).casefold() == make.casefold()), None)
+    match_make = next((x.get("value") for x in _menu_items(makes) if str(x.get("text", "")).casefold() == make.casefold()), None)
     if not match_make:
         return '{"status":"no_make_match"}', None
     _, models = _get(f"{base}/model", {"year": year, "make": match_make, "format": "json"})
-    model_items = models.get("menuItem", [])
-    match_model = next((x.get("value") for x in model_items if str(x.get("text", "")).casefold() == model.casefold()), None)
+    match_model = next((x.get("value") for x in _menu_items(models) if str(x.get("text", "")).casefold() == model.casefold()), None)
     if not match_model:
         return '{"status":"no_model_match"}', None
     _, options = _get(f"{base}/options", {"year": year, "make": match_make, "model": match_model, "format": "json"})
-    option_items = options.get("menuItem", [])
+    option_items = _menu_items(options)
     if not option_items:
         return '{"status":"no_vehicle_option"}', None
     vehicle_id = option_items[0].get("value")
