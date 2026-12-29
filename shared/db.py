@@ -1,6 +1,9 @@
 import time
 from shared.config import DATABASE_URL
 
+class DatabaseUnavailable(RuntimeError):
+    """Raised when PostgreSQL cannot be reached within the configured retry window."""
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS batches (
  batch_id TEXT PRIMARY KEY, source TEXT NOT NULL DEFAULT 'inventory.csv',
@@ -57,7 +60,7 @@ def connect(retries=30, delay=2):
         except Exception as exc:
             last = exc
             time.sleep(delay)
-    raise RuntimeError(f"Database unavailable after {retries} attempts: {last}")
+    raise DatabaseUnavailable(f"Database unavailable after {retries} attempts: {last}")
 
 def init_db():
     # A transaction-scoped advisory lock serializes schema creation across services.
