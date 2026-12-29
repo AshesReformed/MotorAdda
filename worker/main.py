@@ -18,6 +18,7 @@ def main():
         try:
             connection = pika.BlockingConnection(pika.URLParameters(RABBITMQ_URL))
             channel = connection.channel()
+            channel.confirm_delivery()
             channel.basic_qos(prefetch_count=WORKER_PREFETCH)
             channel.exchange_declare(exchange="motoradda.events", exchange_type="direct", durable=True)
             channel.exchange_declare(exchange="motoradda.dlx", exchange_type="direct", durable=True)
