@@ -38,6 +38,9 @@ def process_batch(batch_id, raw_root):
                 co2 = _number(fuel.get("co2TailpipeGpm"))
                 recalls_result = item.get("recalls") or {}
                 recalls_available = bool(recalls_result.get("ok")) and isinstance(recalls_result.get("data"), list)
+                if recalls_available:
+                    # A successful lookup is authoritative, including a genuine empty result.
+                    conn.execute("DELETE FROM vehicle_recalls WHERE vehicle_id=%s", (vehicle_id,))
                 cur = conn.execute(
                     """INSERT INTO vehicles(vin,make,model,model_year,body_class,combined_mpg,co2,recalls_available,vpic_data,fuel_economy_data)
                     VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb)
